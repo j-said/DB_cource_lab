@@ -4,21 +4,23 @@ from db import get_db_connection
 
 subscriptions_bp = Blueprint("subscriptions", __name__)
 
+
 @subscriptions_bp.route("/subscriptions", methods=["GET"])
 def get_subscriptions():
     try:
         conn = get_db_connection()
         # dictionary=True дозволяє отримати результат як словник {'id': 1, ...}
-        cursor = conn.cursor(dictionary=True) 
-        
+        cursor = conn.cursor(dictionary=True)
+
         cursor.execute("SELECT * FROM subscriptions")
         subscriptions = cursor.fetchall()
-        
+
         cursor.close()
         conn.close()
         return jsonify(subscriptions), 200
     except Exception as e:
         return jsonify({"error": str(e)}), 500
+
 
 @subscriptions_bp.route("/subscriptions", methods=["POST"])
 def create_subscription():
@@ -82,24 +84,28 @@ def generate_fake_subs():
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
+
 @subscriptions_bp.route("/subscriptions/<int:sub_id>/cancel", methods=["PUT"])
 def cancel_subscription(sub_id):
     try:
         conn = get_db_connection()
         cursor = conn.cursor()
-        
-        cursor.execute("UPDATE subscriptions SET status = 'Cancelled' WHERE id = %s", (sub_id,))
-        
+
+        cursor.execute(
+            "UPDATE subscriptions SET status = 'Cancelled' WHERE id = %s", (sub_id,)
+        )
+
         if cursor.rowcount == 0:
             return jsonify({"error": "Subscription not found"}), 404
-            
+
         conn.commit()
         cursor.close()
         conn.close()
         return jsonify({"message": "Subscription cancelled"}), 200
     except Exception as e:
         return jsonify({"error": str(e)}), 500
-    
+
+
 @subscriptions_bp.route("/users/follow-by-name", methods=["POST"])
 def follow_artist_by_name():
     data = request.json
@@ -107,9 +113,11 @@ def follow_artist_by_name():
     try:
         conn = get_db_connection()
         cursor = conn.cursor()
-        
-        cursor.callproc('sp_follow_artist_by_name', [data['username'], data['artist_name']])
-        
+
+        cursor.callproc(
+            "sp_follow_artist_by_name", [data["username"], data["artist_name"]]
+        )
+
         conn.commit()
         cursor.close()
         conn.close()
@@ -117,18 +125,39 @@ def follow_artist_by_name():
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
+
 @subscriptions_bp.route("/albums/<int:album_id>/financials", methods=["GET"])
 def get_album_financials(album_id):
     try:
         conn = get_db_connection()
         cursor = conn.cursor(dictionary=True)
-        
-        cursor.callproc('sp_get_album_financials', [album_id])
-        
+
+        cursor.callproc("sp_get_album_financials", [album_id])
+
         result = []
         for res in cursor.stored_results():
             result = res.fetchall()
-            
+
+        cursor.close()
+        conn.close()
+        return jsonify(result), 200
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@subscriptions_bp.route("/albums/<int:album_id>/stats", methods=["GET"])
+def get_album_stats(album_id):
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+
+        # Викликає процедуру, яка всередині юзає FUNCTION f_get_album_price_sum
+        cursor.callproc("sp_get_album_financials", [album_id])
+
+        result = []
+        for res in cursor.stored_results():
+            result = res.fetchall()
+
         cursor.close()
         conn.close()
         return jsonify(result), 200
