@@ -99,3 +99,38 @@ def cancel_subscription(sub_id):
         return jsonify({"message": "Subscription cancelled"}), 200
     except Exception as e:
         return jsonify({"error": str(e)}), 500
+    
+@subscriptions_bp.route("/users/follow-by-name", methods=["POST"])
+def follow_artist_by_name():
+    data = request.json
+    # Очікує: {"username": "john_music", "artist_name": "The Weeknd"}
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        
+        cursor.callproc('sp_follow_artist_by_name', [data['username'], data['artist_name']])
+        
+        conn.commit()
+        cursor.close()
+        conn.close()
+        return jsonify({"message": "Followed successfully"}), 200
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+@subscriptions_bp.route("/albums/<int:album_id>/financials", methods=["GET"])
+def get_album_financials(album_id):
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        
+        cursor.callproc('sp_get_album_financials', [album_id])
+        
+        result = []
+        for res in cursor.stored_results():
+            result = res.fetchall()
+            
+        cursor.close()
+        conn.close()
+        return jsonify(result), 200
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
